@@ -23,31 +23,43 @@
         </div>
         <div class="sim-btn-group">
           <button type="button" class="btn btn-run" id="btnRun" onclick="toggleRun()" title="Пуск / Пауза (F5)">
-            <span id="runIcon">▶</span> <span id="runText">Пуск</span>
+            <span class="sim-icon" id="runIcon">▶</span> <span id="runText">Пуск</span>
           </button>
-          <button type="button" class="btn btn-step" onclick="cpuStep()" title="Один шаг (F11)">⏭ <span class="btn-text">Шаг</span></button>
-          <button type="button" class="btn btn-reset" onclick="cpuReset()" title="Сброс симуляции">🔄 <span class="btn-text">Сброс</span></button>
+          <button type="button" class="btn btn-step-back" id="btnStepBack" onclick="cpuStepBack()" title="Шаг назад (Shift+F11)">
+            <span class="sim-icon">⏮</span> <span class="btn-text">Назад</span>
+          </button>
+          <button type="button" class="btn btn-step" id="btnStep" onclick="cpuStep()" title="Один шаг вперёд (F11)">
+            <span class="sim-icon">⏭</span> <span class="btn-text">Шаг</span>
+          </button>
+          <button type="button" class="btn btn-reset" id="btnReset" onclick="cpuReset()" title="Сброс симуляции">
+            <span class="sim-icon">🔄</span> <span class="btn-text">Сброс</span>
+          </button>
         </div>
       </div>
     </div>
 
     <div class="toolbar-center">
-      <div class="btn-group">
-        <button type="button" class="btn btn-file" onclick="saveCodeToFile()" title="Сохранить код в файл">💾 <span class="btn-text">Сохранить</span></button>
-        <button type="button" class="btn btn-file" onclick="document.getElementById('fileInput').click()" title="Открыть файл .asm / .c">📂 <span class="btn-text">Открыть</span></button>
+      <div class="select-wrapper file-action-wrapper">
+        <select id="fileActionSelector" onchange="handleFileAction(this)" title="Открыть, сохранить или экспортировать .HEX">
+          <option value="">📁 Файл / .HEX</option>
+          <option value="open">📂 Открыть (.asm / .c)</option>
+          <option value="save">💾 Сохранить код</option>
+          <option value="hex">📦 Экспорт .HEX</option>
+        </select>
         <input type="file" id="fileInput" accept=".asm,.c,.txt,.inc,.h" style="display:none" onchange="loadCodeFromFile(event)">
-        <button type="button" class="btn-hex-top" onclick="exportIntelHex()" title="Экспорт прошивки Intel HEX">📦 .HEX</button>
       </div>
 
       <div class="toolbar-divider"></div>
 
-      <button type="button" class="btn" onclick="toggleTheme()" title="Переключить светлую / тёмную тему">
+      <button type="button" class="btn" onclick="toggleTheme()" title="Переключить кремовую / тёмную тему">
         🌓 <span class="btn-text" id="btnThemeText">Светлая</span>
       </button>
 
-      <div class="speed-box">
-        <input type="range" id="speedRange" min="1" max="400" value="40" oninput="updateSpeed(this.value)" title="Скорость симуляции">
-        <span id="speedVal">40 оп/с</span>
+      <div class="speed-box" title="Скорость симуляции (ползунок или ручной ввод)">
+        <input type="range" id="speedRange" min="1" max="400" value="40" oninput="updateSpeed(this.value)">
+        <input type="number" id="speedInput" class="speed-input" min="1" max="10000" value="40"
+               oninput="updateSpeedManual(this.value)" onchange="normalizeSpeedInput(this)" aria-label="Скорость процессора (оп/с)">
+        <span class="speed-unit">оп/с</span>
       </div>
 
       <div class="zoom-box">
@@ -122,7 +134,6 @@
         </div>
 
         <div class="board-scroll-area">
-
           <div class="board-card lcd-card" id="cardLcd">
             <div class="card-collapsible-header" onclick="toggleCardCollapse('cardLcd')">
               <div class="card-title">Текстовый дисплей LCD 1602 (HD44780)</div>
@@ -230,6 +241,7 @@
                 </div>
               </div>
               <div class="header-actions">
+                <button type="button" class="btn-mini" id="btnUartHexMode" onclick="event.stopPropagation(); toggleUartFormat()" title="Переключить вывод UART: ASCII / HEX">ASCII</button>
                 <button type="button" class="btn-mini btn-serial-connect" id="btnWebSerial" onclick="event.stopPropagation(); connectRealWebSerial()">🌐 COM</button>
                 <button type="button" class="btn-mini" onclick="event.stopPropagation(); clearUart()">Очистить</button>
                 <span class="collapse-icon" id="cardUart_icon">▲</span>
@@ -249,7 +261,6 @@
               </div>
             </div>
           </div>
-
         </div>
       </section>
 
@@ -330,7 +341,7 @@
       </section>
 
       <!-- ---------- 5. ИНСТРУМЕНТЫ ---------- -->
-      <section class="slide-panel tools-slide" id="panel_tools" data-panel-id="tools">
+      <section class="slide-panel tools-slide panel-hidden" id="panel_tools" data-panel-id="tools">
         <div class="slide-header" draggable="true">
           <div class="slide-header-left">
             <span class="drag-handle">⠿</span>
@@ -401,7 +412,7 @@
 </div>
 
 <!-- ================= МОДАЛЬНОЕ ОКНО I/O ================= -->
-<div class="modal-backdrop" id="ioModal" style="display:none">
+<div class="modal-backdrop" id="ioModal" style="display:none" onclick="if(event.target===this) closeIoModal()">
   <div class="modal-card">
     <div class="modal-header">
       <h3>⚙️ Конфигуратор компонентов платы</h3>
@@ -412,7 +423,7 @@
         <button type="button" class="btn-mini" onclick="resetIoToDefault()">Сброс к K1..K8</button>
         <button type="button" class="btn-mini" onclick="clearAllCustomIo()">Очистить все доп. элементы</button>
       </div>
-      <div class="add-io-form">
+      <div class="add-io-form" onkeydown="if(event.key==='Enter'){ event.preventDefault(); addCustomIoComponent(); }">
         <div class="form-title">➕ Добавить новый компонент</div>
         <div class="form-row">
           <label for="modalIoType">Тип элемента:</label>
@@ -453,6 +464,10 @@
           <input type="text" id="modalIoName" placeholder="Например: Датчик двери" maxlength="18">
         </div>
         <button type="button" class="btn btn-step" onclick="addCustomIoComponent()">Добавить на плату ➔</button>
+      </div>
+      <div class="modal-added-section">
+        <div class="form-title">📋 Добавленные компоненты</div>
+        <div class="modal-added-list" id="modalCustomList"></div>
       </div>
     </div>
   </div>
